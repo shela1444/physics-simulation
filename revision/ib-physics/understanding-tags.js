@@ -7193,14 +7193,6 @@ window.UNDERSTANDING_TAGS = {
    "C.2.5"
   ]
  },
- "MC-0158": {
-  "primary": "C.2.5",
-  "codes": [
-   "C.2.5",
-   "C.2.4",
-   "C.2.2"
-  ]
- },
  "MC-0159": {
   "primary": "C.3.7",
   "codes": [
@@ -13243,24 +13235,10 @@ window.UNDERSTANDING_TAGS = {
    "C.1.2"
   ]
  },
- "p1-C2-046": {
-  "primary": "C.2.5",
-  "codes": [
-   "C.2.5",
-   "C.2.4"
-  ]
- },
  "p1-C2-047": {
   "primary": "C.2.5",
   "codes": [
    "C.2.5"
-  ]
- },
- "p1-C2-048": {
-  "primary": "C.2.5",
-  "codes": [
-   "C.2.5",
-   "C.2.4"
   ]
  },
  "p1-D1-049": {
