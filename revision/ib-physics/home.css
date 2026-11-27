@@ -47,6 +47,9 @@ main{max-width:1080px;margin:0 auto;padding:46px 20px 70px}
 .section-card.practice::after{background:#e7f6ee}
 .section-card.practice .kicker{color:var(--ok)}
 .section-card.practice .go{color:var(--ok)}
+.section-card.finder::after{background:#fff4d6}
+.section-card.finder .kicker{color:var(--warn)}
+.section-card.finder .go{color:var(--warn)}
 .teacher-strip{max-width:920px;margin:20px auto 0;text-align:center;color:var(--muted);font-size:12px}
 .teacher-strip a{color:var(--brand);font-weight:800}
 .toast{position:fixed;right:18px;bottom:18px;background:#172033;color:#fff;padding:11px 15px;border-radius:12px;font-size:13px;opacity:0;transform:translateY(10px);transition:.25s;pointer-events:none;z-index:30}

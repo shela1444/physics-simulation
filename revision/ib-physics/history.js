@@ -95,6 +95,7 @@
   }
 
   function selectionLabel(attempt) {
+    if (attempt.selection === "CUSTOM") return "Custom question selection";
     if (attempt.mode === "all") return "All topics";
     if (attempt.mode === "theme") return `Theme ${attempt.selection || ""}`;
     if (attempt.mode === "topic" || attempt.mode === "topic-quick") {

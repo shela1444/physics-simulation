@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="data:,">
+<title>Question Finder — Things to be Remembered</title>
+<link rel="stylesheet" href="finder.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand"><b>Things to be Remembered</b><span>Question Finder</span></div>
+    <div class="topbar-actions">
+      <span class="who" id="accountName"></span>
+      <a class="btn ghost" href="index.html">Home</a>
+      <a class="btn ghost" href="practice.html">Daily practice</a>
+      <a class="btn ghost hidden" id="teacherDashLink" href="teacher.html">Teacher dashboard</a>
+      <button class="btn ghost hidden" id="signOutBtn" type="button" onclick="finderSignOut()">Sign out</button>
+    </div>
+  </div>
+</header>
+<main id="app"></main>
+<div class="toast" id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="supabase-config.js"></script>
+<script src="auth.js"></script>
+<script src="question-finder-index.js"></script>
+<script src="finder.js"></script>
+</body>
+</html>

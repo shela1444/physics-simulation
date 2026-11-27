@@ -79,6 +79,12 @@
       <p>Choose SL or HL, then practise a topic, a five-question round, or a mixed round.</p>
       <span class="go">Choose SL or HL →</span>
     </a>`);
+    cards.push(`<a class="section-card finder" href="finder.html">
+      <div class="kicker">Section 03 · Find</div>
+      <h2>Question Finder</h2>
+      <p>Search the MC bank by topic, level, year or question wording, then practise selected questions.</p>
+      <span class="go">Open Question Finder →</span>
+    </a>`);
 
     app.innerHTML = `<div class="hero">
       <h1>Things to be Remembered</h1>
