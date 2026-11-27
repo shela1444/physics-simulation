@@ -124,7 +124,7 @@
     const q=BY_ID.get(id); if(!q)return;
     const w=window.open("","_blank","width=900,height=800");
     if(!w)return;
-    w.document.write(`<!doctype html><title>${esc(q.id)}</title><style>body{font:14px system-ui;padding:20px;max-width:850px;margin:auto}img{max-width:100%;height:auto;border:1px solid #ddd;border-radius:8px;margin:8px 0}.pill{background:#eef2ff;padding:3px 8px;border-radius:20px;font-size:11px}</style><h2>${esc(q.id)} <span class="pill">${esc(q.topic)}</span></h2><p>${esc(q.source)}</p><p style="white-space:pre-wrap">${esc(q.text)}</p>${images(q).map(s=>`<img src="${esc(new URL(s,location.href).href)}">`).join("")}`);
+    w.document.write(`<!doctype html><title>${esc(q.id)}</title><style>body{font:14px system-ui;padding:20px;max-width:1000px;margin:auto}img{display:block;max-width:100%;height:auto;border:1px solid #ddd;border-radius:8px;margin:8px 0;background:#fff}.pill{background:#eef2ff;padding:3px 8px;border-radius:20px;font-size:11px}</style><h2>${esc(q.id)} <span class="pill">${esc(q.topic)}</span></h2><p>${esc(q.source)}</p>${images(q).map(s=>`<img src="${esc(new URL(s,location.href).href)}">`).join("")}`);
     w.document.close();
   }
 
@@ -194,25 +194,24 @@
     const pdf=new JsPDF({unit:"pt",format:"a4"}); const W=595.28,H=841.89,M=34,bottom=820;
     let y=M;
     const header=()=>{pdf.setFont("helvetica","bold");pdf.setFontSize(15);pdf.text("Question Finder — Selected Questions",M,32);pdf.setFont("helvetica","normal");pdf.setFontSize(9);pdf.text(`Student: ${state.auth.profile?.display_name||state.auth.user?.email||""}`,M,49);pdf.text(new Date().toLocaleDateString(undefined,{year:"numeric",month:"long",day:"numeric"}),W-M,49,{align:"right"});pdf.setDrawColor(205,212,225);pdf.line(M,59,W-M,59);y=72;};
-    header();
-    for(const q of chosen){
-      if(y+80>bottom){pdf.addPage();header();}
-      pdf.setFont("helvetica","bold");pdf.setFontSize(9);pdf.setTextColor(47,69,168);pdf.text(`${q.id}  ·  ${q.source}  ·  ${q.topic}`,M,y);y+=13;
-      pdf.setTextColor(20,20,20);pdf.setFont("helvetica","normal");pdf.setFontSize(9);
-      const pdfText=[q.stem||q.text].concat((q.options||[]).map(o=>`${o.letter}. ${o.text}`)).join("\n\n");
-      const textLines=pdf.splitTextToSize(pdfText,W-2*M);
-      if(y+Math.min(textLines.length*11,150)>bottom){pdf.addPage();header();}
-      pdf.text(textLines.slice(0,13),M,y);y+=Math.min(textLines.length,13)*10+5;
-      if(q.displayMode!=="text"){
-        for(const src of images(q)){
-          try{
-            const img=await loadImage(src);const scale=Math.min((W-2*M)/img.width,190/img.height);const iw=img.width*scale,ih=img.height*scale;
-            if(y+ih+12>bottom){pdf.addPage();header();}
-            pdf.addImage(img.data,"JPEG",M,y,iw,ih,undefined,"FAST");y+=ih+9;
-          }catch(_){}
-        }
+    for(let i=0;i<chosen.length;i++){
+      const q=chosen[i];
+      if(i>0){pdf.addPage();header();}
+      pdf.setFont("helvetica","bold");pdf.setFontSize(9);pdf.setTextColor(47,69,168);
+      pdf.text(`${q.id}  ·  ${q.source}  ·  ${q.topic}`,M,y);y+=13;pdf.setTextColor(20,20,20);
+      const parts=images(q);
+      let drew=false;
+      for(const src of parts){
+        try{
+          const img=await loadImage(src);
+          if(y+30>=bottom){pdf.addPage();header();}
+          const availW=W-2*M, availH=bottom-y-8;
+          const scale=Math.min(availW/img.width,availH/img.height);
+          const iw=img.width*scale,ih=img.height*scale;
+          pdf.addImage(img.data,"JPEG",M,y,iw,ih,undefined,"FAST");y+=ih+10;drew=true;
+        }catch(_){}
       }
-      y+=8;
+      if(!drew){pdf.setFont("helvetica","normal");pdf.setFontSize(10);pdf.text("Image unavailable.",M,y);y+=18;}
     }
     pdf.addPage();header();pdf.setFont("helvetica","bold");pdf.setFontSize(13);pdf.text("Answer Key",M,y);y+=20;pdf.setFontSize(8);
     for(const q of chosen){if(y>790){pdf.addPage();header();}pdf.text(`${q.id}  ${q.answer}`,M,y);y+=11;}
