@@ -42,6 +42,9 @@ main{max-width:1320px;margin:0 auto;padding:18px 18px 60px}
 .pill.muted{background:#f2f4f7;color:#475467}.pill.hl{background:var(--badbg);color:var(--bad)}.pill.mode{background:#ecfdf3;color:var(--ok)}
 .qtext{font-size:12px;line-height:1.45;color:#344054;white-space:pre-wrap;overflow-wrap:anywhere;max-height:150px;overflow:auto}
 .qoptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;font-size:11px;line-height:1.35;color:#344054;background:#f9faff;border:1px solid #eef1f7;border-radius:8px;padding:7px 8px}.qoptions b{color:var(--brand);margin-right:2px}
+.result-image-wrap{display:block;width:100%;border:0;background:#f8faff;border-radius:8px;padding:0;overflow:hidden;text-align:left;cursor:zoom-in}
+.result-image-wrap:hover{outline:2px solid #b9cbff}
+.result-image{display:block;width:100%;height:auto;max-height:270px;object-fit:contain;object-position:left top;background:#fff}
 .qimage{display:block;max-width:100%;max-height:150px;width:auto;height:auto;border:1px solid #eef1f7;border-radius:7px;background:#fff;object-fit:contain}
 .qmeta{font-size:10px;color:var(--muted);display:flex;justify-content:space-between;gap:7px;flex-wrap:wrap}
 .qcard .actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:auto}

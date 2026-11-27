@@ -96,15 +96,12 @@
 
   function cardHtml(q, index) {
     const checked=state.selected.has(q.id);
-    const imageBlock = q.displayMode === "text" ? "" : imageLink(q);
-    const view = q.displayMode === "text" ? `<a class="btn ghost" href="${esc(q.image)}" target="_blank" rel="noopener">View original</a>` : "";
+    const parts=images(q);
     return `<article class="qcard ${checked?"selected":""}">
       <div class="qhead"><b>${esc(q.id)}</b><span class="pill ${q.levels.includes("HL")&&!q.levels.includes("SL")?"hl":""}">${esc(q.levels.join(" + "))}</span><span class="pill">${esc(q.topic)}</span><span class="spacer"></span><label class="toggle"><input type="checkbox" ${checked?"checked":""} onchange="finderToggle('${esc(q.id)}',this.checked)"> Select</label></div>
-      <div class="qmeta"><span>${esc(q.source)}</span><span>${esc(q.displayMode)}</span></div>
-      <div class="qtext">${esc(q.stem || q.text)}</div>
-      ${q.options && q.options.length ? `<div class="qoptions">${q.options.map(o=>`<div><b>${esc(o.letter)}.</b> ${esc(o.text)}</div>`).join("")}</div>` : ""}
-      ${imageBlock}
-      <div class="actions"><button class="btn ghost" type="button" onclick="finderPreview('${esc(q.id)}')">Preview</button>${view}</div>
+      <div class="qmeta"><span>${esc(q.source)}</span>${parts.length>1?`<span class="pill">${parts.length} image parts</span>`:""}</div>
+      ${parts.length?`<button class="result-image-wrap" type="button" onclick="finderPreview('${esc(q.id)}')" aria-label="Preview ${esc(q.id)}"><img class="result-image" src="${esc(parts[0])}" alt="${esc(q.id)}" loading="lazy"></button>`:'<div class="empty" style="padding:18px">No image available.</div>'}
+      <div class="actions"><button class="btn ghost" type="button" onclick="finderPreview('${esc(q.id)}')">Preview</button><a class="btn ghost" href="${esc(parts[0]||q.image)}" target="_blank" rel="noopener">View original</a></div>
     </article>`;
   }
 
@@ -148,9 +145,8 @@
     document.getElementById("app").innerHTML=`<div class="quiz-wrap">
       <div class="quiz-head"><div><h1>Custom quiz</h1><p>${state.index+1} of ${state.round.length} · ${state.auth.status==="teacher"?"teacher practice — not saved":"progress will be saved"}</p></div><button class="btn ghost" onclick="exitQuiz()">Exit</button></div>
       <div class="card quiz-card"><div class="quiz-meta"><span class="pill">${esc(q.id)}</span><span class="pill">${esc(q.topic)} — ${esc(q.topicTitle)}</span><span class="pill">${esc(q.levels.join(" + "))}</span></div>
-      <p class="sub">${esc(q.source)}</p><div class="quiz-text">${esc(q.stem || q.text)}</div>
-      ${q.options && q.options.length ? `<div class="qoptions">${q.options.map(o=>`<div><b>${esc(o.letter)}.</b> ${esc(o.text)}</div>`).join("")}</div>` : ""}
-      ${imgs.length?`<div>${imgs.map(s=>`<img class="quiz-image" src="${esc(s)}" alt="${esc(q.id)}" loading="eager">`).join("")}</div>`:""}
+      <p class="sub">${esc(q.source)}</p>
+      ${imgs.length?`<div>${imgs.map(s=>`<img class="quiz-image" src="${esc(s)}" alt="${esc(q.id)}" loading="eager">`).join("")}</div>`:'<div class="empty" style="padding:18px">No image available for this question.</div>'}
       <div class="choices">${["A","B","C","D"].map(l=>{let c="choice";if(selected===l)c+=" selected";if(revealed&&l===q.answer)c+=" correct";if(revealed&&selected===l&&selected!==q.answer)c+=" wrong";return `<button class="${c}" type="button" onclick="finderChoose('${l}')" ${revealed?"disabled":""}>${l}</button>`;}).join("")}</div>
       ${revealed?`<div class="feedback ${selected===q.answer?"correct":"wrong"}">${selected===q.answer?"Correct":"Wrong — correct answer is "+esc(q.answer)}</div>`:""}
       <div class="quiz-actions"><span class="grow"></span>${revealed?`<button class="btn primary" onclick="finderNext()">${state.index+1<state.round.length?"Next question":"Finish"}</button>`:`<button class="btn primary" onclick="finderSubmit()" ${selected?"":"disabled"}>Submit</button>`}</div></div></div>`;
