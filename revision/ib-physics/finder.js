@@ -89,6 +89,7 @@
   function renderSelectionBar() {
     const n=state.selected.size;
     return `<div class="selection-bar"><b>${n} selected</b><span class="grow"></span>
+      <button class="btn ghost" type="button" onclick="finderSelectAllMatching()">Select all matching</button>
       <button class="btn ghost" type="button" onclick="finderClearSelection()">Clear</button>
       <button class="btn primary" type="button" onclick="finderStartSelected()" ${n?"":"disabled"}>Start selected quiz</button>
       <button class="btn ghost" type="button" onclick="finderExportPdf()" ${n?"":"disabled"}>Export selected PDF</button></div>`;
@@ -111,7 +112,7 @@
     document.getElementById("app").innerHTML=`<div class="hero"><h1>Question Finder</h1><p>Search the active MC bank, read text-based questions, select questions and start a custom quiz.</p></div>
       ${state.auth.status==="teacher"?'<div class="notice warn" style="margin-bottom:12px">Teacher practice mode — custom quiz attempts are not saved.</div>':''}
       ${renderFilters()}
-      <div class="toolbar-line"><span class="sub"><b>${all.length}</b> questions match · showing ${shown.length}</span><div class="actions"><button class="btn ghost" type="button" onclick="finderSelectVisible()">Select visible</button></div></div>
+      <div class="toolbar-line"><span class="sub"><b>${all.length}</b> questions match · showing ${shown.length}</span></div>
       ${renderSelectionBar()}
       <div class="result-grid">${shown.map(cardHtml).join("")||'<div class="empty" style="grid-column:1/-1">No questions match these filters.</div>'}</div>
       ${shown.length<all.length?`<div class="loadmore"><button class="btn primary" onclick="finderMore()">Load more</button></div>`:""}
@@ -182,7 +183,7 @@
   function setFilter(k,v) { state.filters[k]=v; if(k==="search")state.limit=60; renderFinder(); }
   function toggle(id,checked) { if(checked)state.selected.add(id);else state.selected.delete(id); renderFinder(); }
   function clearSelection() { state.selected.clear(); renderFinder(); }
-  function selectVisible() { for(const q of filtered())state.selected.add(q.id); renderFinder(); }
+  function selectAllMatching() { for(const q of filtered())state.selected.add(q.id); renderFinder(); }
   function more() { state.limit+=60; renderFinder(); }
 
   async function exportPdf() {
@@ -235,6 +236,6 @@
     try{const auth=await QuizAuth.getState();state.auth=auth;if(auth.status==="signed_out")return renderLogin();if(auth.status==="unlinked")return renderError(auth.message||"Your account is not linked to a class roster.");if(auth.status==="student"||auth.status==="teacher"){state.view="finder";return renderFinder();}return renderError(auth.message||"Unexpected account state.");}catch(e){return renderError(e.message||"Could not load your account.");}
   }
 
-  window.finderSetFilter=setFilter; window.finderToggle=toggle; window.finderClearSelection=clearSelection; window.finderSelectVisible=selectVisible; window.finderMore=more; window.finderStartSelected=startSelected; window.finderExportPdf=exportPdf; window.finderPreview=previewQuestion; window.finderChoose=finderChoose; window.finderSubmit=finderSubmit; window.finderNext=finderNext; window.exitQuiz=exitQuiz; window.submitFinderLogin=submitLogin; window.finderSignOut=signOut; window.finderBoot=boot;
+  window.finderSetFilter=setFilter; window.finderToggle=toggle; window.finderClearSelection=clearSelection; window.finderSelectVisible=selectAllMatching; window.finderSelectAllMatching=selectAllMatching; window.finderMore=more; window.finderStartSelected=startSelected; window.finderExportPdf=exportPdf; window.finderPreview=previewQuestion; window.finderChoose=finderChoose; window.finderSubmit=finderSubmit; window.finderNext=finderNext; window.exitQuiz=exitQuiz; window.submitFinderLogin=submitLogin; window.finderSignOut=signOut; window.finderBoot=boot;
   boot();
 })();
