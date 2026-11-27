@@ -101,7 +101,8 @@
     return `<article class="qcard ${checked?"selected":""}">
       <div class="qhead"><b>${esc(q.id)}</b><span class="pill ${q.levels.includes("HL")&&!q.levels.includes("SL")?"hl":""}">${esc(q.levels.join(" + "))}</span><span class="pill">${esc(q.topic)}</span><span class="spacer"></span><label class="toggle"><input type="checkbox" ${checked?"checked":""} onchange="finderToggle('${esc(q.id)}',this.checked)"> Select</label></div>
       <div class="qmeta"><span>${esc(q.source)}</span><span>${esc(q.displayMode)}</span></div>
-      <div class="qtext">${esc(q.text)}</div>
+      <div class="qtext">${esc(q.stem || q.text)}</div>
+      ${q.options && q.options.length ? `<div class="qoptions">${q.options.map(o=>`<div><b>${esc(o.letter)}.</b> ${esc(o.text)}</div>`).join("")}</div>` : ""}
       ${imageBlock}
       <div class="actions"><button class="btn ghost" type="button" onclick="finderPreview('${esc(q.id)}')">Preview</button>${view}</div>
     </article>`;
@@ -147,7 +148,8 @@
     document.getElementById("app").innerHTML=`<div class="quiz-wrap">
       <div class="quiz-head"><div><h1>Custom quiz</h1><p>${state.index+1} of ${state.round.length} · ${state.auth.status==="teacher"?"teacher practice — not saved":"progress will be saved"}</p></div><button class="btn ghost" onclick="exitQuiz()">Exit</button></div>
       <div class="card quiz-card"><div class="quiz-meta"><span class="pill">${esc(q.id)}</span><span class="pill">${esc(q.topic)} — ${esc(q.topicTitle)}</span><span class="pill">${esc(q.levels.join(" + "))}</span></div>
-      <p class="sub">${esc(q.source)}</p><div class="quiz-text">${esc(q.text)}</div>
+      <p class="sub">${esc(q.source)}</p><div class="quiz-text">${esc(q.stem || q.text)}</div>
+      ${q.options && q.options.length ? `<div class="qoptions">${q.options.map(o=>`<div><b>${esc(o.letter)}.</b> ${esc(o.text)}</div>`).join("")}</div>` : ""}
       ${imgs.length?`<div>${imgs.map(s=>`<img class="quiz-image" src="${esc(s)}" alt="${esc(q.id)}" loading="eager">`).join("")}</div>`:""}
       <div class="choices">${["A","B","C","D"].map(l=>{let c="choice";if(selected===l)c+=" selected";if(revealed&&l===q.answer)c+=" correct";if(revealed&&selected===l&&selected!==q.answer)c+=" wrong";return `<button class="${c}" type="button" onclick="finderChoose('${l}')" ${revealed?"disabled":""}>${l}</button>`;}).join("")}</div>
       ${revealed?`<div class="feedback ${selected===q.answer?"correct":"wrong"}">${selected===q.answer?"Correct":"Wrong — correct answer is "+esc(q.answer)}</div>`:""}
@@ -201,7 +203,8 @@
       if(y+80>bottom){pdf.addPage();header();}
       pdf.setFont("helvetica","bold");pdf.setFontSize(9);pdf.setTextColor(47,69,168);pdf.text(`${q.id}  ·  ${q.source}  ·  ${q.topic}`,M,y);y+=13;
       pdf.setTextColor(20,20,20);pdf.setFont("helvetica","normal");pdf.setFontSize(9);
-      const textLines=pdf.splitTextToSize(q.text,W-2*M);
+      const pdfText=[q.stem||q.text].concat((q.options||[]).map(o=>`${o.letter}. ${o.text}`)).join("\n\n");
+      const textLines=pdf.splitTextToSize(pdfText,W-2*M);
       if(y+Math.min(textLines.length*11,150)>bottom){pdf.addPage();header();}
       pdf.text(textLines.slice(0,13),M,y);y+=Math.min(textLines.length,13)*10+5;
       if(q.displayMode!=="text"){
