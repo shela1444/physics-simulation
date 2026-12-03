@@ -191,9 +191,9 @@
         .select("id, class_id, display_name, username, auth_user_id, created_at")
         .order("display_name", { ascending: true }),
       sb.from("error_records")
-        .select("id, roster_student_id, mc_id, year, month, tz, level, q_number, source, topic, times_logged, practice_correct, mastered, last_logged_at")
+        .select("id, roster_student_id, mc_id, year, month, tz, level, q_number, source, topic, topic_title, times_logged, practice_correct, mastered, last_logged_at")
         .order("last_logged_at", { ascending: false })
-        .limit(3000)
+        .limit(10000)
     ]);
 
     if (classesResult.error || attemptsResult.error || rosterResult.error || errorsResult.error) {
@@ -338,23 +338,90 @@
 
   function renderErrorBook() {
     const students = state.errorStudents.filter((s) => s.class_id === state.errorClassId);
-    if (!students.length) return `<div class="empty">No students in this class.</div>`;
     const ids = new Set(students.map((s) => s.id));
     const errs = state.errorRecords.filter((r) => ids.has(r.roster_student_id));
     const byRoster = new Map();
+    const topics = new Map();
+    let total = 0;
+    let active = 0;
+    let mastered = 0;
+    let lastActivity = "";
+    let lastActivityStamp = 0;
+
     for (const r of errs) {
-      const a = byRoster.get(r.roster_student_id) || { total: 0, active: 0, mastered: 0, last: "" };
+      const isMastered = Boolean(r.mastered);
+      total += 1;
+      if (isMastered) mastered += 1; else active += 1;
+
+      const stamp = timeValue(r.last_logged_at);
+      if (stamp > lastActivityStamp) {
+        lastActivityStamp = stamp;
+        lastActivity = r.last_logged_at;
+      }
+
+      if (!isMastered) {
+        const key = `${r.topic == null ? "" : r.topic}\n${r.topic_title == null ? "" : r.topic_title}`;
+        const topic = topics.get(key) || {
+          code: r.topic == null ? "" : String(r.topic),
+          title: r.topic_title == null ? "" : String(r.topic_title),
+          count: 0
+        };
+        topic.count += 1;
+        topics.set(key, topic);
+      }
+
+      const a = byRoster.get(r.roster_student_id) || { total: 0, active: 0, mastered: 0, last: "", lastStamp: 0 };
       a.total += 1;
-      if (r.mastered) a.mastered += 1; else a.active += 1;
-      if (!a.last || String(r.last_logged_at) > a.last) a.last = r.last_logged_at;
+      if (isMastered) a.mastered += 1; else a.active += 1;
+      if (stamp > a.lastStamp) {
+        a.lastStamp = stamp;
+        a.last = r.last_logged_at;
+      }
       byRoster.set(r.roster_student_id, a);
     }
-    return `<div class="table-wrap"><table><thead><tr><th>Student</th><th>Username</th><th>Account</th><th>Errors</th><th>Active</th><th>Mastered</th><th>Last logged</th></tr></thead><tbody>
-      ${students.map((s) => {
-        const a = byRoster.get(s.id) || { total: 0, active: 0, mastered: 0, last: "" };
-        return `<tr><td>${esc(s.display_name)}</td><td>${esc(s.username)}</td><td>${s.auth_user_id ? "Linked" : "Not linked"}</td><td>${a.total}</td><td>${a.active}</td><td>${a.mastered}</td><td>${a.last ? esc(formatDate(a.last)) : "—"}</td></tr>`;
-      }).join("")}
-    </tbody></table></div>`;
+
+    const masteryRate = total ? `${Math.round((mastered / total) * 100)}%` : "—";
+    const topTopics = [...topics.values()]
+      .filter((t) => t.count > 0)
+      .sort((a, b) =>
+        b.count - a.count ||
+        a.code.localeCompare(b.code) ||
+        a.title.localeCompare(b.title)
+      )
+      .slice(0, 5);
+
+    const summary = `<div class="error-stats">
+      <div class="stat"><b>${students.length}</b><span>Students</span></div>
+      <div class="stat"><b>${total}</b><span>Total errors</span></div>
+      <div class="stat"><b>${active}</b><span>Active errors</span></div>
+      <div class="stat"><b>${mastered}</b><span>Mastered</span></div>
+      <div class="stat"><b>${masteryRate}</b><span>Mastery rate</span></div>
+      <div class="stat"><b class="date">${lastActivity ? esc(formatDate(lastActivity)) : "—"}</b><span>Last activity</span></div>
+    </div>`;
+
+    const topicsHtml = topTopics.length
+      ? `<ul class="topic-list">${topTopics.map((t) => `
+          <li class="topic-item">
+            <div><span class="topic-code">${esc(t.code || "—")}</span><span class="topic-title">${esc(t.title)}</span></div>
+            <b>${t.count}</b>
+          </li>`).join("")}</ul>`
+      : `<div class="empty topic-empty">No active errors in this class.</div>`;
+
+    const tableHtml = !students.length
+      ? `<div class="empty">No students in this class.</div>`
+      : `<div class="table-wrap"><table><thead><tr><th>Student</th><th>Username</th><th>Account</th><th>Errors</th><th>Active</th><th>Mastered</th><th>Last logged</th><th>Records</th></tr></thead><tbody>
+        ${students.map((s) => {
+          const a = byRoster.get(s.id) || { total: 0, active: 0, mastered: 0, last: "" };
+          return `<tr><td>${esc(s.display_name)}</td><td>${esc(s.username)}</td><td>${s.auth_user_id ? "Linked" : "Not linked"}</td><td>${a.total}</td><td>${a.active}</td><td>${a.mastered}</td><td>${a.last ? esc(formatDate(a.last)) : "—"}</td><td><a class="btn ghost record-link" href="teacher-student.html?student=${esc(encodeURIComponent(s.id))}">View records</a></td></tr>`;
+        }).join("")}
+      </tbody></table></div>`;
+
+    return `${summary}
+      <div class="error-topics">
+        <h3>Top active topics</h3>
+        ${topicsHtml}
+      </div>
+      ${tableHtml}`;
   }
 
   function setErrorClass(id) {
@@ -430,6 +497,11 @@
     if (pct >= 0.8) return "good";
     if (pct >= 0.5) return "mid";
     return "low";
+  }
+
+  function timeValue(value) {
+    const time = new Date(value).getTime();
+    return Number.isNaN(time) ? 0 : time;
   }
 
   function formatDate(value) {
