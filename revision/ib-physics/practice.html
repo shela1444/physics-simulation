@@ -156,6 +156,18 @@ h2.q{font-size:21px;line-height:1.4;margin:8px 0 6px;letter-spacing:-.2px;overfl
 .mc-choice.correct{border-color:#6fcf97;background:var(--okbg);color:var(--ok)}
 .mc-choice.wrong{border-color:#f2a6a0;background:var(--badbg);color:var(--bad)}
 .mc-choice:disabled{cursor:default;opacity:1}
+.mc-text-grid{display:grid;gap:9px;margin:2px 0 4px}
+.mc-text-choice{display:flex;align-items:flex-start;gap:11px;text-align:left;border:1px solid var(--line);border-radius:12px;background:#fff;padding:12px 13px;font-size:14px;line-height:1.45;color:var(--ink);transition:.13s}
+.mc-text-choice:hover{border-color:#9fb4ff;background:#f8faff}
+.mc-text-choice .letter{flex:none;width:28px;height:28px;border-radius:8px;background:#eef2ff;color:#2f45a8;display:inline-flex;align-items:center;justify-content:center;font-weight:900}
+.mc-text-choice .text{flex:1;min-width:0;overflow-wrap:anywhere}
+.mc-text-choice.checked{border-color:#9fb4ff;background:#eef4ff;box-shadow:0 0 0 2px #dbe6ff inset}
+.mc-text-choice.correct{border-color:#6fcf97;background:var(--okbg);color:var(--ok)}
+.mc-text-choice.wrong{border-color:#f2a6a0;background:var(--badbg);color:var(--bad)}
+.mc-text-choice:disabled{cursor:default;opacity:1}
+.rev-options{list-style:none;padding:0;margin:0 0 15px;display:grid;gap:7px}
+.rev-options li{border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13.5px;line-height:1.45;overflow-wrap:anywhere;background:#fbfcff}
+.rev-options li b{display:inline-block;min-width:18px;color:var(--brand)}
 .mc-answer{display:flex;align-items:center;gap:10px;border:1px solid #e9edf5;background:#f8faff;border-radius:11px;padding:11px 13px;margin:7px 0}
 .mc-answer b{font-size:24px;color:var(--ok)}
 .mc-answer span{font-size:12px;color:var(--muted);font-weight:700}
@@ -281,6 +293,12 @@ const THEMES = {
   E:'Nuclear and quantum physics',
   T:'Mathematics (units and measurement)'
 };
+
+/* Immutable in-memory snapshot of the static bank. The file's DATA line is never rewritten. */
+const STATIC_QUESTIONS = (() => {
+  try { return JSON.parse(JSON.stringify(DATA.questions)); }
+  catch (_) { return DATA.questions.slice(); }
+})();
 
 const LEVEL_KEY='ib-quiz-level';
 const SHOW_UNDERSTANDING_TAGS=false;
@@ -409,14 +427,165 @@ async function bootAuth(){
   renderAuthLoading();
   const auth=await QuizAuth.getState();
   if(token!==authBootToken) return;
-  state.auth=auth; state.booting=false; setAccountBar(auth);
-  if(auth.status==='student'||auth.status==='teacher') renderTopics();
-  else if(auth.status==='signed_out') renderLogin();
-  else if(auth.status==='unlinked') renderUnlinked(auth.message);
-  else if(auth.status==='unconfigured') renderSetup(auth.message);
-  else renderAuthError(auth.message||'Unexpected account state.');
+  state.auth=auth; setAccountBar(auth);
+  if(auth.status==='student'||auth.status==='teacher'){
+    let warning='';
+    try{
+      warning=await loadPracticeExtensions();
+    }catch(_){
+      DATA.questions=STATIC_QUESTIONS.map(q=>Object.assign({},q));
+      warning='Teacher question data could not be merged; showing the static bank.';
+    }
+    if(token!==authBootToken) return;
+    state.booting=false;
+    renderTopics();
+    if(warning) setTimeout(()=>toast(warning),60);
+  }else{
+    state.booting=false;
+    if(auth.status==='signed_out') renderLogin();
+    else if(auth.status==='unlinked') renderUnlinked(auth.message);
+    else if(auth.status==='unconfigured') renderSetup(auth.message);
+    else renderAuthError(auth.message||'Unexpected account state.');
+  }
 }
 window.addEventListener('quiz-auth-changed',()=>{ if(!state.booting) bootAuth(); });
+
+/* ---------- teacher questions and static overrides ---------- */
+function practiceTextOptions(value){
+  if(!Array.isArray(value)||value.length!==4) return null;
+  const out=value.map(t=>String(t==null?'':t).trim());
+  return out.every(Boolean)?out:null;
+}
+function practiceGroups(value){
+  if(!Array.isArray(value)) return [];
+  return value.map((group,index)=>{
+    if(!group||typeof group!=='object') return null;
+    const options=Array.isArray(group.options)
+      ? group.options.map(t=>String(t==null?'':t).trim()).filter(Boolean)
+      : [];
+    if(!options.length) return null;
+    const mark=Number(group.mark);
+    return {mark:Number.isFinite(mark)&&mark>0?mark:index+1,options};
+  }).filter(Boolean);
+}
+function practiceStrings(value){
+  return Array.isArray(value)?value.map(t=>String(t==null?'':t)):[];
+}
+function applyPracticeOverride(q,ov){
+  if(!ov) return q;
+  if(ov.prompt!=null&&String(ov.prompt).trim()!=='') q.question=String(ov.prompt);
+  if(isMC(q)){
+    const options=practiceTextOptions(ov.options);
+    if(options){
+      q.textOptions=options;
+      if(!q.question) q.question=String(ov.prompt||'');
+    }
+    const index=Number(ov.correct_index);
+    if(Number.isInteger(index)&&index>=0&&index<=3) q.answer='ABCD'[index];
+  }
+  if(ov.marks!=null){
+    const marks=Number(ov.marks);
+    if(Number.isInteger(marks)&&marks>=1&&marks<=4) q.marks=marks;
+  }
+  if(Array.isArray(ov.mark_groups)){
+    const groups=practiceGroups(ov.mark_groups);
+    if(groups.length){q.markGroups=groups;q.valid=groups.reduce((all,g)=>all.concat(g.options),[]);}
+  }
+  if(ov.full_answer!=null) q.fullAnswer=String(ov.full_answer);
+  if(Array.isArray(ov.distractors)) q.distractors=practiceStrings(ov.distractors);
+  if(ov.explanation!=null) q.reason=String(ov.explanation);
+  return q;
+}
+function teacherQuestionToPractice(row,overridesMap){
+  if(!row||row.status!=='published'||!row.id) return null;
+  const id='tq-'+String(row.id);
+  const override=overridesMap.get(id);
+  if(override&&override.hidden) return null;
+  const topic=String(row.topic||'');
+  const topicEntry=DATA.topics.find(([code])=>code===topic);
+  const topic_title=topicEntry?topicEntry[1]:topic;
+  const label=row.level==='SL'?'[SL only]':row.level==='HL'?'[HL only]':'[SL + HL]';
+  const out={
+    id,
+    kind:row.kind==='mc'?'mc':'recall',
+    topic,
+    topic_title,
+    label,
+    custom:true,
+    source:'Teacher-created',
+    occurrences:'Teacher-created',
+    yearMonths:['Custom'],
+    reason:row.explanation?String(row.explanation):'',
+    n:0
+  };
+  if(row.kind==='mc'){
+    const options=practiceTextOptions(row.options);
+    if(!options) return null;
+    let index=Number(row.correct_index);
+    if(!Number.isInteger(index)||index<0||index>3) index=0;
+    out.question=String(row.prompt||'');
+    out.textOptions=options;
+    out.answer='ABCD'[index];
+    out.marks=1;
+    out.type='Teacher MC';
+    out.alt='Teacher-created multiple-choice question: '+String(row.prompt||'');
+  }else{
+    const groups=practiceGroups(row.mark_groups);
+    let marks=Number(row.marks);
+    if(!Number.isInteger(marks)||marks<1||marks>4) marks=1;
+    out.question=String(row.prompt||'');
+    out.marks=marks;
+    out.markGroups=groups;
+    out.valid=groups.reduce((all,g)=>all.concat(g.options),[]);
+    out.fullAnswer=String(row.full_answer||'');
+    out.distractors=practiceStrings(row.distractors);
+    out.keywords='';
+  }
+  return out;
+}
+function buildPracticeQuestions(overridesMap,customRows){
+  const merged=[];
+  STATIC_QUESTIONS.forEach(base=>{
+    const override=overridesMap.get(String(base.id));
+    if(override&&override.hidden) return;
+    const q=Object.assign({},base);
+    if(override) applyPracticeOverride(q,override);
+    merged.push(q);
+  });
+  customRows.forEach(row=>{
+    const question=teacherQuestionToPractice(row,overridesMap);
+    if(question) merged.push(question);
+  });
+  return merged;
+}
+async function loadPracticeExtensions(){
+  const sb=QuizAuth.getClient();
+  if(!sb) return 'Teacher questions could not load; showing the static bank.';
+  const warnings=[];
+  let overrides=[];
+  let custom=[];
+  try{
+    const result=await sb.from('question_overrides')
+      .select('question_id,teacher_id,prompt,options,correct_index,marks,mark_groups,full_answer,distractors,explanation,hidden,updated_at');
+    if(result.error) throw result.error;
+    overrides=result.data||[];
+  }catch(_){
+    warnings.push('Built-in question changes could not load.');
+  }
+  try{
+    const result=await sb.from('teacher_questions')
+      .select('id,teacher_id,kind,topic,level,prompt,options,correct_index,marks,mark_groups,full_answer,distractors,explanation,status,published_at,updated_at')
+      .eq('status','published')
+      .order('published_at',{ascending:true});
+    if(result.error) throw result.error;
+    custom=result.data||[];
+  }catch(_){
+    warnings.push('Teacher-created questions could not load.');
+  }
+  const overridesMap=new Map((overrides||[]).map(row=>[String(row.question_id),row]));
+  DATA.questions=buildPracticeQuestions(overridesMap,custom||[]);
+  return warnings.length?warnings.join(' ')+' Static questions remain available.':'';
+}
 
 /* ---------- helpers ---------- */
 function esc(s){return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -565,7 +734,17 @@ function renderTopics(){
 /* ---------- quiz ---------- */
 function currentQ(){return state.round[state.index];}
 function makeOptions(q){
-  if(isMC(q)) return ['A','B','C','D'].map(l=>({letter:l,text:l,group:null,correct:l===q.answer}));
+  if(isMC(q)){
+    if(Array.isArray(q.textOptions)){
+      return q.textOptions.slice(0,4).map((text,i)=>({
+        letter:'ABCD'[i],
+        text:String(text==null?'':text),
+        group:null,
+        correct:'ABCD'[i]===q.answer
+      }));
+    }
+    return ['A','B','C','D'].map(l=>({letter:l,text:l,group:null,correct:l===q.answer}));
+  }
   const arr=[];
   q.markGroups.forEach((g,gi)=>g.options.forEach(t=>arr.push({text:t,group:gi,correct:true})));
   q.distractors.forEach(t=>arr.push({text:t,group:null,correct:false}));
@@ -651,12 +830,23 @@ function renderQuiz(){
   const pct=Math.round(((state.index+(state.revealed?1:0))/total)*100);
   const levelClass=q.label==='[HL only]'?'hl':'';
   const mc=isMC(q);
-  const meta=mc?`<span class="pill topic">${q.topic} · ${esc(q.topic_title)}</span>
+  const meta=mc?`<span class="pill topic">${esc(q.topic)} · ${esc(q.topic_title)}</span>
         <span class="pill paper">Paper 1</span>
         <span class="pill level ${levelClass}">${esc(q.label)}</span>`
-    :`<span class="pill topic">${q.topic} · ${esc(q.topic_title)}</span>
+    :`<span class="pill topic">${esc(q.topic)} · ${esc(q.topic_title)}</span>
         <span class="pill level ${levelClass}">${esc(q.label)}</span>`;
-  const body=mc?`
+  const textMc=mc&&Array.isArray(q.textOptions);
+  const body=textMc?`
+      <div class="mc-head">
+        <span class="pill type">${esc(q.type||'Multiple choice')}</span>
+        <span class="mc-src">${esc(q.id)} · ${esc(q.occurrences||q.source||'Teacher-created')}</span>
+      </div>
+      <h2 class="q">${esc(q.question||'')}</h2>
+      <p class="src">${esc(q.source||q.occurrences||'')}</p>
+      <div class="select-label">Choose one option</div>
+      <div id="options">${optionsHtml(q)}</div>
+      <div id="feedback">${state.revealed?feedbackHtml(q):''}</div>`
+    :mc?`
       <div class="mc-head">
         <span class="pill type">${esc(q.type||'Definition')}</span>
         <span class="mc-src">${esc(q.id)} · ${esc(q.occurrences)}</span>
@@ -694,6 +884,16 @@ function renderQuiz(){
 }
 function optionsHtml(q){
   if(isMC(q)){
+    if(Array.isArray(q.textOptions)){
+      return `<div class="mc-text-grid">${state.options.map((o,i)=>{
+        const checked=state.selected.has(i);
+        const cls=state.revealed?(o.correct?'correct':checked?'wrong':''):(checked?'checked':'');
+        return `<button type="button" class="mc-text-choice ${cls}" onclick="toggleOpt(${i})" ${state.revealed?'disabled':''} aria-pressed="${checked}">
+          <span class="letter">${esc(o.letter)}</span>
+          <span class="text">${esc(o.text)}</span>
+        </button>`;
+      }).join('')}</div>`;
+    }
     return `<div class="mc-grid">${state.options.map((o,i)=>{
       const checked=state.selected.has(i);
       const cls=state.revealed?(o.correct?'correct':checked?'wrong':''):(checked?'checked':'');
@@ -740,15 +940,16 @@ function toggleOpt(i){
 }
 function answerSnapshot(q,chosen,count,result){
   const mc=isMC(q);
+  const textMc=mc&&Array.isArray(q.textOptions);
   return {
     qid:q.id,
     type:mc?'mc':'recall',
     topic:q.topic,
     topicTitle:q.topic_title,
     source:mc?(q.occurrences||q.source||''):(q.source||''),
-    question:mc?'':(q.question||''),
-    image:mc?(q.image||''):'',
-    alt:mc?(q.alt||q.id):'',
+    question:mc?(textMc?(q.question||''):''):(q.question||''),
+    image:mc?(textMc?'':(q.image||'')):'',
+    alt:mc?(textMc?'':(q.alt||q.id)):'',
     selected:chosen.map(o=>o.text),
     answer:mc?q.answer:(q.fullAnswer||''),
     result,
@@ -786,12 +987,16 @@ function feedbackHtml(q){
   if(isMC(q)){
     const ok=a.result==='correct';
     const chosen=a.selected[0]||'—';
+    const textMc=Array.isArray(q.textOptions);
+    const correctIndex=textMc?'ABCD'.indexOf(q.answer):-1;
+    const correctText=correctIndex>=0?q.textOptions[correctIndex]:'';
     return `<div class="fb ${a.result}"><span>${ok?'Correct':'Time to learn!'}</span><span>${ok?'1 / 1':'0 / 1'}</span></div>
-      <div class="note">${ok?'You chose the correct option.':`You chose ${chosen}. The correct option is ${q.answer}.`}</div>
+      <div class="note">${ok?'You chose the correct option.':`You chose ${esc(chosen)}. The correct option is ${esc(q.answer)}${correctText?' — '+esc(correctText):''}.`}</div>
       <div class="reveal">
         <h3>Answer</h3>
-        <div class="mc-answer"><b>${q.answer}</b><span>Official markscheme letter</span></div>
-        <p class="note">Seen in: ${esc(q.occurrences)}</p>
+        <div class="mc-answer"><b>${esc(q.answer)}</b><span>${textMc?'Correct option':'Official markscheme letter'}</span></div>
+        ${textMc&&correctText?`<p class="note">${esc(correctText)}</p>`:''}
+        <p class="note">Seen in: ${esc(q.occurrences||q.source||'')}</p>
         ${q.reason?`<p class="note">${esc(q.reason)}</p>`:''}
       </div>`;
   }
@@ -904,7 +1109,9 @@ function renderRevision(){
     </button>`;
   }).join('');
   const body=isMC(q)
-    ?`<img class="rev-qimg" src="${esc(q.image)}" width="${q.displayW}" height="${q.displayH}" alt="${esc(q.alt)}">`
+    ?(Array.isArray(q.textOptions)
+      ?`<h2 class="rev-question">${esc(q.question||'')}</h2><p class="rev-source">${esc(q.source||q.occurrences||'')}</p><ul class="rev-options">${q.textOptions.map((text,i)=>`<li><b>${'ABCD'[i]}</b> ${esc(text)}</li>`).join('')}</ul>`
+      :`<img class="rev-qimg" src="${esc(q.image)}" width="${q.displayW}" height="${q.displayH}" alt="${esc(q.alt)}">`)
     :`<h2 class="rev-question">${esc(q.question)} [${q.marks}]</h2><p class="rev-source">${esc(q.source)}</p>`;
   document.getElementById('app').innerHTML=`
     <div class="rev-head">
@@ -917,7 +1124,7 @@ function renderRevision(){
         <div class="rev-tags">${revisionTagHtml(q)}</div>
         ${understandingSection(q,state.revisionUnderstanding)}
         ${body}
-        ${isMC(q)?`<p class="rev-source">${esc(q.id)} · ${esc(q.occurrences)}</p>`:''}
+        ${isMC(q)&&!Array.isArray(q.textOptions)?`<p class="rev-source">${esc(q.id)} · ${esc(q.occurrences)}</p>`:''}
         <div class="rev-msbox">
           <button class="btn primary" type="button" onclick="toggleRevisionMarkScheme()">${state.revisionRevealed?'Hide mark scheme':'Show mark scheme'}</button>
           ${state.revisionRevealed?revisionMarkScheme(q):''}
@@ -990,7 +1197,7 @@ function renderRetry(){
 /* ---------- image zoom ---------- */
 function openZoom(){
   const q=currentQ();
-  if(!isMC(q)) return;
+  if(!isMC(q)||Array.isArray(q.textOptions)) return;
   const modal=document.getElementById('imgModal');
   const img=document.getElementById('zoomImg');
   img.src=q.image;

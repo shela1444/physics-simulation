@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="data:,">
+<title>Manage questions — Things to be Remembered</title>
+<link rel="stylesheet" href="teacher-questions.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <b>Things to be Remembered</b>
+      <span>Manage questions</span>
+    </div>
+    <div class="topbar-actions">
+      <span class="who" id="accountName"></span>
+      <a class="btn ghost" href="teacher.html">Teacher dashboard</a>
+      <a class="btn ghost" href="index.html">Home</a>
+      <a class="btn ghost" href="practice.html">Daily practice</a>
+      <a class="btn ghost" href="history.html">Quiz history</a>
+      <button class="btn ghost hidden" id="signOutBtn" type="button" onclick="tqSignOut()">Sign out</button>
+    </div>
+  </div>
+</header>
+<main id="app"></main>
+<div class="toast" id="toast"></div>
+<div class="modal hidden" id="previewModal" role="dialog" aria-modal="true" aria-label="Question preview" onclick="tqPreviewBackdrop(event)">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="previewTitle">Question preview</h2>
+      <button class="btn ghost" type="button" onclick="tqClosePreview()">Close</button>
+    </div>
+    <div id="previewBody"></div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="supabase-config.js"></script>
+<script src="auth.js"></script>
+<script src="teacher-questions.js"></script>
+</body>
+</html>
